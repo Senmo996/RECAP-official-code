@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/recap_banner.svg" alt="RECAP：面向多模态推测解码的上下文感知预测回收框架" width="100%" />
+<img src="assets/recap_banner.png" alt="RECAP：面向多模态推测解码的上下文感知预测回收框架" width="100%" />
 
 <br />
 
@@ -41,7 +41,7 @@
 ## 方法与系统架构
 
 <p align="center">
-  <img src="assets/recap_overview.svg" alt="RECAP 端到端多模态推测解码流水线" width="100%" />
+  <img src="assets/recap_overview.png" alt="RECAP 端到端多模态推测解码流水线" width="100%" />
 </p>
 
 RECAP 在目标模型上按四阶段闭环迭代执行推测解码：
@@ -52,7 +52,7 @@ RECAP 在目标模型上按四阶段闭环迭代执行推测解码：
 4. **单次前向验证、全树回收与 KV 压缩** — 目标模型单次前向并行验证整棵候选树，提交最长贪心匹配路径与 1 个目标模型修正 token；整棵树所有已验证节点的 Top-8 分布统一回写至 `U / C / G`，并对 KV 缓存执行原位索引压缩。
 
 <p align="center">
-  <img src="assets/recap_memory_tree.svg" alt="双作用域记忆生命周期与打包树验证机制" width="100%" />
+  <img src="assets/recap_memory_tree.png" alt="双作用域记忆生命周期与打包树验证机制" width="100%" />
 </p>
 
 ### 记忆层级与生命周期
@@ -257,7 +257,7 @@ PYTHON_BIN=/path/to/python bash scripts/launch_recap.sh \
 
 ```text
 recap/
-├── assets/                   # 项目头图、端到端流水线图与双作用域记忆验证矢量图
+├── assets/                   # 项目头图、端到端流水线图与双作用域记忆验证配图
 ├── examples/                 # 自包含几何示例图片与示例 JSONL 请求
 ├── scripts/                  # 命名 tmux 评测启动脚本（自动管理日志与 .status 状态）
 ├── src/recap/

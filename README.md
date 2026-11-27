@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/recap_banner.svg" alt="RECAP: Context-Aware Prediction Recycling for Multimodal Speculative Decoding" width="100%" />
+<img src="assets/recap_banner.png" alt="RECAP: Context-Aware Prediction Recycling for Multimodal Speculative Decoding" width="100%" />
 
 <br />
 
@@ -41,7 +41,7 @@ To reconcile reusable linguistic patterns with image- and prompt-specific semant
 ## Architecture & Method Overview
 
 <p align="center">
-  <img src="assets/recap_overview.svg" alt="RECAP End-to-End Speculative Decoding Pipeline" width="100%" />
+  <img src="assets/recap_overview.png" alt="RECAP End-to-End Speculative Decoding Pipeline" width="100%" />
 </p>
 
 Each speculative decoding step executes a tight four-stage closed loop on the target VLM:
@@ -52,7 +52,7 @@ Each speculative decoding step executes a tight four-stage closed loop on the ta
 4. **Single-Pass Verification & Full-Tree Recycling** — Verifies all candidate branches in one target pass, commits the longest exact greedy path plus one target correction token, recycles Top-8 distributions from **all** verified nodes into `U / C / G`, and compacts live KV buffers.
 
 <p align="center">
-  <img src="assets/recap_memory_tree.svg" alt="Dual-Scope Memory Lifecycle and Packed Tree Verification" width="100%" />
+  <img src="assets/recap_memory_tree.png" alt="Dual-Scope Memory Lifecycle and Packed Tree Verification" width="100%" />
 </p>
 
 ### Memory Scope Hierarchy
@@ -259,7 +259,7 @@ Default settings match the main configuration reported in the paper:
 
 ```text
 recap/
-├── assets/                   # Architecture, memory lifecycle, and header SVG diagrams
+├── assets/                   # Project banner, architecture, and memory lifecycle figures
 ├── examples/                 # Self-contained synthetic image fixture + sample JSONL requests
 ├── scripts/                  # Named tmux launcher with structured logs and .status files
 ├── src/recap/

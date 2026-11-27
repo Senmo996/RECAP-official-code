@@ -17,6 +17,6 @@ outputs/
 !examples/*.jsonl
 !examples/*.png
 !assets/
-!assets/*.svg
+!assets/*.png
 !tests/
 !tests/*.py
