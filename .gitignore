@@ -16,5 +16,7 @@ outputs/
 !scripts/*.sh
 !examples/*.jsonl
 !examples/*.png
+!assets/
+!assets/*.svg
 !tests/
 !tests/*.py

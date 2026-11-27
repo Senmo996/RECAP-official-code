@@ -1,0 +1,206 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="460" viewBox="0 0 1200 460" role="img" aria-labelledby="title description" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+  <rect x="0" y="0" width="1200" height="460" rx="16" fill="#FFFFFF" />
+  <title id="title">RECAP memory lifecycle and packed-tree verification</title>
+  <desc id="description">Panel A: U persists between requests; reset_request clears G/C, and each request gets a fresh suffix index. reset_recap_cache clears all memories. Panel B: an illustrative tree has accepted path r to n1 to n2 to n3 and correction c*. Off-path nodes are target-verified and recycled. KV copy selects non-contiguous accepted slots into a contiguous live buffer; c* is processed on the next pass.</desc>
+  <defs>
+    <marker id="arrow-blue" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse" markerUnits="userSpaceOnUse">
+      <path d="M 1 1 L 7 4 L 1 7 Z" fill="#2563EB" />
+    </marker>
+    <marker id="arrow-green" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse" markerUnits="userSpaceOnUse">
+      <path d="M 1 1 L 7 4 L 1 7 Z" fill="#059669" />
+    </marker>
+    <marker id="arrow-amber" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse" markerUnits="userSpaceOnUse">
+      <path d="M 1 1 L 7 4 L 1 7 Z" fill="#D97706" />
+    </marker>
+    <marker id="arrow-slate" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse" markerUnits="userSpaceOnUse">
+      <path d="M 1 1 L 7 4 L 1 7 Z" fill="#94A3B8" />
+    </marker>
+    <marker id="arrow-violet" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse" markerUnits="userSpaceOnUse">
+      <path d="M 1 1 L 7 4 L 1 7 Z" fill="#7C3AED" />
+    </marker>
+    <marker id="arrow-cyan" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse" markerUnits="userSpaceOnUse">
+      <path d="M 1 1 L 7 4 L 1 7 Z" fill="#67E8F9" />
+    </marker>
+  </defs>
+  <g id="canvas" data-bounds="0 0 1200 460">
+    <rect x="0.5" y="0.5" width="1199" height="459" rx="16" fill="none" stroke="#E2E8F0" stroke-width="1" />
+    <g id="panel-a" data-bounds="24 24 564 412">
+      <rect x="24" y="24" width="564" height="412" rx="12" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1" />
+      <rect x="42" y="40" width="26" height="26" rx="7" fill="#EFF6FF" />
+      <text x="55" y="58" font-size="13" fill="#2563EB" font-weight="700" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" text-anchor="middle" data-estimated-width="9.387">A</text>
+      <text x="79" y="59" font-size="17" fill="#0F172A" font-weight="700" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" data-estimated-width="266.220">Dual-Scope Memory Lifecycle</text>
+      <text x="42" y="80" font-size="11.6" fill="#475569" font-weight="400" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" data-estimated-width="430.592">Across requests: preserve reusable transitions, isolate context.</text>
+      <g id="request-1" data-bounds="42 99 228 47">
+        <rect x="42" y="99" width="228" height="47" rx="8" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1" />
+        <text x="55" y="119" font-size="13" fill="#0F172A" font-weight="700" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" data-estimated-width="75.400">Request #1</text>
+        <text x="55" y="137" font-size="11.5" fill="#475569" font-weight="400" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" data-estimated-width="120.060">Image A + Prompt 1</text>
+      </g>
+      <g id="request-2" data-bounds="342 99 228 47">
+        <rect x="342" y="99" width="228" height="47" rx="8" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1" />
+        <text x="355" y="119" font-size="13" fill="#0F172A" font-weight="700" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" data-estimated-width="75.400">Request #2</text>
+        <text x="355" y="137" font-size="11.5" fill="#475569" font-weight="400" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" data-estimated-width="120.060">Image B + Prompt 2</text>
+      </g>
+      <path d="M 277 122 L 335 122" fill="none" stroke="#94A3B8" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-slate)" data-connector="true" />
+      <g id="request-boundary" data-bounds="203 159 206 27">
+        <rect x="203" y="159" width="206" height="27" rx="13.5" fill="#FFF7ED" stroke="#FED7AA" stroke-width="1" />
+        <text x="306.0" y="176.58" font-size="12" fill="#D97706" font-weight="400" font-family="'JetBrains Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace" text-anchor="middle" data-estimated-width="108.023">reset_request()</text>
+      </g>
+      <text x="306" y="201" font-size="9.5" fill="#D97706" font-weight="700" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" text-anchor="middle" data-estimated-width="103.098">REQUEST BOUNDARY</text>
+      <path d="M 306 207 L 306 374" fill="none" stroke="#F3C078" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="4 5" />
+      <g id="persistent-u" data-bounds="42 211 528 64">
+        <rect x="42" y="211" width="528" height="64" rx="9" fill="#ECFDF5" stroke="#A7F3D0" stroke-width="1" />
+        <text x="56" y="233" font-size="20" fill="#059669" font-weight="700" font-family="'JetBrains Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace" data-estimated-width="12.002">U</text>
+        <text x="85" y="232" font-size="13" fill="#059669" font-weight="700" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" data-estimated-width="188.500">Persistent unigram memory</text>
+        <text x="85" y="251" font-size="11.5" fill="#475569" font-weight="400" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" data-estimated-width="366.850">Reusable token transitions survive the request boundary</text>
+        <path d="M 58 264 L 554 264" fill="none" stroke="#059669" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-green)" data-connector="true" />
+      </g>
+      <g id="local-state-1" data-bounds="42 294 250 81">
+        <rect x="42" y="294" width="250" height="81" rx="9" fill="#EEF2FF" stroke="#C7D2FE" stroke-width="1" />
+        <text x="56" y="317" font-size="12.5" fill="#4338CA" font-weight="700" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" data-estimated-width="166.750">C (2-gram) + G (3-gram)</text>
+        <text x="56" y="339" font-size="12" fill="#4338CA" font-weight="400" font-family="'JetBrains Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace" data-estimated-width="115.225">RecapSuffixIndex</text>
+        <text x="56" y="361" font-size="11.5" fill="#475569" font-weight="400" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" data-estimated-width="126.730">Request-local state</text>
+      </g>
+      <g id="local-state-2" data-bounds="320 294 250 81">
+        <rect x="320" y="294" width="250" height="81" rx="9" fill="#EEF2FF" stroke="#C7D2FE" stroke-width="1" />
+        <text x="334" y="317" font-size="12.5" fill="#4338CA" font-weight="700" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" data-estimated-width="166.750">C (2-gram) + G (3-gram)</text>
+        <text x="334" y="339" font-size="12" fill="#4338CA" font-weight="400" font-family="'JetBrains Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace" data-estimated-width="115.225">RecapSuffixIndex</text>
+        <text x="334" y="361" font-size="11.5" fill="#475569" font-weight="400" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" data-estimated-width="186.760">Fresh context + suffix index</text>
+      </g>
+      <text x="42" y="393" font-size="11.4" fill="#475569" font-weight="400" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" data-estimated-width="449.616">C / G cleared; suffix rebuilt. Prevents cross-image state pollution.</text>
+      <text x="42" y="416" font-size="11.7" fill="#0F172A" font-weight="400" font-family="'JetBrains Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace" data-estimated-width="280.875">Optional full reset: reset_recap_cache()</text>
+    </g>
+    <g id="panel-b" data-bounds="612 24 564 412">
+      <rect x="612" y="24" width="564" height="412" rx="12" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1" />
+      <rect x="630" y="40" width="26" height="26" rx="7" fill="#EFF6FF" />
+      <text x="643" y="58" font-size="13" fill="#2563EB" font-weight="700" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" text-anchor="middle" data-estimated-width="9.387">B</text>
+      <text x="667" y="59" font-size="17" fill="#0F172A" font-weight="700" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" data-estimated-width="394.400">Packed Tree Verification &amp; KV Compaction</text>
+      <text x="630" y="80" font-size="11.6" fill="#475569" font-weight="400" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" data-estimated-width="417.136">Illustrative topology · one target pass verifies every branch.</text>
+      <text x="630" y="101" font-size="11.3" fill="#475569" font-weight="400" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" data-estimated-width="242.498">≤ 63 transition nodes (root excluded)</text>
+      <path d="M 668.0 161.0 L 724.0 161.0" fill="none" stroke="#059669" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round" data-connector="true" />
+      <path d="M 752.0 161.0 L 808.0 161.0" fill="none" stroke="#059669" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round" data-connector="true" />
+      <path d="M 836.0 161.0 L 892.0 161.0" fill="none" stroke="#059669" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round" data-connector="true" />
+      <path d="M 920.0 161.0 L 992.0 161.0" fill="none" stroke="#2563EB" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="4 5" data-connector="true" />
+      <path d="M 748.3591610275432 151.58258088405162 L 771.6408389724568 130.41741911594838" fill="none" stroke="#D97706" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round" data-connector="true" />
+      <path d="M 832.3591610275432 151.58258088405162 L 855.6408389724568 130.41741911594838" fill="none" stroke="#D97706" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round" data-connector="true" />
+      <path d="M 916.3591610275432 151.58258088405162 L 939.6408389724568 130.41741911594838" fill="none" stroke="#D97706" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round" data-connector="true" />
+      <path d="M 663.3456302205284 171.42397216905087 L 696.6543697794716 208.57602783094913" fill="none" stroke="#7C3AED" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round" data-connector="true" />
+      <path d="M 720.0 219.0 L 756.0 219.0" fill="none" stroke="#7C3AED" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round" data-connector="true" />
+      <path d="M 784.0 219.0 L 820.0 219.0" fill="none" stroke="#7C3AED" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round" data-connector="true" />
+      <path d="M 848.0 219.0 L 884.0 219.0" fill="none" stroke="#7C3AED" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round" data-connector="true" />
+      <g id="tree-r" data-bounds="640 147 28 28">
+        <circle cx="654" cy="161" r="14" fill="#FFFFFF" stroke="#059669" stroke-width="1.7" />
+        <text x="654" y="164.6" font-size="11" fill="#059669" font-weight="700" font-family="'JetBrains Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace" text-anchor="middle" data-estimated-width="6.602">r</text>
+      </g>
+      <g id="tree-n1" data-bounds="724 147 28 28">
+        <circle cx="738" cy="161" r="14" fill="#059669" stroke="#059669" stroke-width="1.7" />
+        <text x="738" y="164.6" font-size="11" fill="#FFFFFF" font-weight="700" font-family="'JetBrains Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace" text-anchor="middle" data-estimated-width="13.203">n1</text>
+      </g>
+      <g id="tree-n2" data-bounds="808 147 28 28">
+        <circle cx="822" cy="161" r="14" fill="#059669" stroke="#059669" stroke-width="1.7" />
+        <text x="822" y="164.6" font-size="11" fill="#FFFFFF" font-weight="700" font-family="'JetBrains Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace" text-anchor="middle" data-estimated-width="13.203">n2</text>
+      </g>
+      <g id="tree-n3" data-bounds="892 147 28 28">
+        <circle cx="906" cy="161" r="14" fill="#059669" stroke="#059669" stroke-width="1.7" />
+        <text x="906" y="164.6" font-size="11" fill="#FFFFFF" font-weight="700" font-family="'JetBrains Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace" text-anchor="middle" data-estimated-width="13.203">n3</text>
+      </g>
+      <g id="tree-cstar" data-bounds="992 147 28 28">
+        <circle cx="1006" cy="161" r="14" fill="#2563EB" stroke="#2563EB" stroke-width="1.7" />
+        <text x="1006" y="164.6" font-size="11" fill="#FFFFFF" font-weight="700" font-family="'JetBrains Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace" text-anchor="middle" data-estimated-width="13.203">c*</text>
+      </g>
+      <g id="tree-x" data-bounds="768 107 28 28">
+        <circle cx="782" cy="121" r="14" fill="#FFFFFF" stroke="#D97706" stroke-width="1.7" />
+        <text x="782" y="124.6" font-size="11" fill="#D97706" font-weight="700" font-family="'JetBrains Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace" text-anchor="middle" data-estimated-width="6.602">x</text>
+      </g>
+      <g id="tree-y" data-bounds="852 107 28 28">
+        <circle cx="866" cy="121" r="14" fill="#FFFFFF" stroke="#D97706" stroke-width="1.7" />
+        <text x="866" y="124.6" font-size="11" fill="#D97706" font-weight="700" font-family="'JetBrains Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace" text-anchor="middle" data-estimated-width="6.602">y</text>
+      </g>
+      <g id="tree-z" data-bounds="936 107 28 28">
+        <circle cx="950" cy="121" r="14" fill="#FFFFFF" stroke="#D97706" stroke-width="1.7" />
+        <text x="950" y="124.6" font-size="11" fill="#D97706" font-weight="700" font-family="'JetBrains Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace" text-anchor="middle" data-estimated-width="6.602">z</text>
+      </g>
+      <g id="tree-s1" data-bounds="692 205 28 28">
+        <circle cx="706" cy="219" r="14" fill="#FFFFFF" stroke="#7C3AED" stroke-width="1.7" />
+        <text x="706" y="222.6" font-size="11" fill="#7C3AED" font-weight="700" font-family="'JetBrains Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace" text-anchor="middle" data-estimated-width="13.203">s1</text>
+      </g>
+      <g id="tree-s2" data-bounds="756 205 28 28">
+        <circle cx="770" cy="219" r="14" fill="#FFFFFF" stroke="#7C3AED" stroke-width="1.7" />
+        <text x="770" y="222.6" font-size="11" fill="#7C3AED" font-weight="700" font-family="'JetBrains Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace" text-anchor="middle" data-estimated-width="13.203">s2</text>
+      </g>
+      <g id="tree-s3" data-bounds="820 205 28 28">
+        <circle cx="834" cy="219" r="14" fill="#FFFFFF" stroke="#7C3AED" stroke-width="1.7" />
+        <text x="834" y="222.6" font-size="11" fill="#7C3AED" font-weight="700" font-family="'JetBrains Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace" text-anchor="middle" data-estimated-width="13.203">s3</text>
+      </g>
+      <g id="tree-s4" data-bounds="884 205 28 28">
+        <circle cx="898" cy="219" r="14" fill="#FFFFFF" stroke="#7C3AED" stroke-width="1.7" />
+        <text x="898" y="222.6" font-size="11" fill="#7C3AED" font-weight="700" font-family="'JetBrains Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace" text-anchor="middle" data-estimated-width="13.203">s4</text>
+      </g>
+      <text x="1033" y="156" font-size="11.5" fill="#2563EB" font-weight="400" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" data-estimated-width="40.020">Target</text>
+      <text x="1033" y="173" font-size="11.5" fill="#2563EB" font-weight="400" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" data-estimated-width="66.700">correction</text>
+      <g id="suffix-budget" data-bounds="933 206 225 26">
+        <rect x="933" y="206" width="225" height="26" rx="13.0" fill="#F5F3FF" stroke="#DDD6FE" stroke-width="1" />
+        <text x="1045.5" y="222.74" font-size="11" fill="#7C3AED" font-weight="400" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" text-anchor="middle" data-estimated-width="114.840">Suffix: ≤ +4 nodes</text>
+      </g>
+      <text x="630" y="253" font-size="12" fill="#059669" font-weight="700" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" data-estimated-width="236.640">Accepted greedy path: n1 → n2 → n3</text>
+      <g id="off-path-recycling" data-bounds="630 266 528 43">
+        <rect x="630" y="266" width="528" height="43" rx="8" fill="#FFFBEB" stroke="#FDE68A" stroke-width="1" />
+        <text x="643" y="284" font-size="12" fill="#D97706" font-weight="700" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" data-estimated-width="368.880">Off-path: still target-verified → recycled into U/C/G</text>
+        <text x="643" y="301" font-size="10.8" fill="#475569" font-weight="400" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" data-estimated-width="400.896">All branches contribute; first occurrence per key wins per pass.</text>
+      </g>
+      <text x="630" y="331" font-size="11.6" fill="#0F172A" font-weight="700" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" data-estimated-width="224.045">REWINDABLE KV CACHE COMPACTION</text>
+      <g id="packed-kv-0" data-bounds="630 342 122 26">
+        <rect x="630" y="342" width="122" height="26" rx="3" fill="#E2E8F0" stroke="#FFFFFF" stroke-width="1" />
+        <text x="691.0" y="359" font-size="11" fill="#475569" font-weight="400" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" text-anchor="middle" data-estimated-width="57.420">Prefix KV</text>
+      </g>
+      <g id="packed-kv-1" data-bounds="754 342 56 26">
+        <rect x="754" y="342" width="56" height="26" rx="3" fill="#D1FAE5" stroke="#FFFFFF" stroke-width="1" />
+        <text x="782.0" y="359" font-size="11" fill="#059669" font-weight="400" font-family="'JetBrains Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace" text-anchor="middle" data-estimated-width="6.602">r</text>
+      </g>
+      <g id="packed-kv-2" data-bounds="812 342 56 26">
+        <rect x="812" y="342" width="56" height="26" rx="3" fill="#D1FAE5" stroke="#FFFFFF" stroke-width="1" />
+        <text x="840.0" y="359" font-size="11" fill="#059669" font-weight="400" font-family="'JetBrains Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace" text-anchor="middle" data-estimated-width="13.203">n1</text>
+      </g>
+      <g id="packed-kv-3" data-bounds="870 342 56 26">
+        <rect x="870" y="342" width="56" height="26" rx="3" fill="#FEF3C7" stroke="#FFFFFF" stroke-width="1" />
+        <text x="898.0" y="359" font-size="11" fill="#D97706" font-weight="400" font-family="'JetBrains Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace" text-anchor="middle" data-estimated-width="6.602">x</text>
+      </g>
+      <g id="packed-kv-4" data-bounds="928 342 56 26">
+        <rect x="928" y="342" width="56" height="26" rx="3" fill="#D1FAE5" stroke="#FFFFFF" stroke-width="1" />
+        <text x="956.0" y="359" font-size="11" fill="#059669" font-weight="400" font-family="'JetBrains Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace" text-anchor="middle" data-estimated-width="13.203">n2</text>
+      </g>
+      <g id="packed-kv-5" data-bounds="986 342 56 26">
+        <rect x="986" y="342" width="56" height="26" rx="3" fill="#FEF3C7" stroke="#FFFFFF" stroke-width="1" />
+        <text x="1014.0" y="359" font-size="11" fill="#D97706" font-weight="400" font-family="'JetBrains Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace" text-anchor="middle" data-estimated-width="6.602">y</text>
+      </g>
+      <g id="packed-kv-6" data-bounds="1044 342 56 26">
+        <rect x="1044" y="342" width="56" height="26" rx="3" fill="#D1FAE5" stroke="#FFFFFF" stroke-width="1" />
+        <text x="1072.0" y="359" font-size="11" fill="#059669" font-weight="400" font-family="'JetBrains Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace" text-anchor="middle" data-estimated-width="13.203">n3</text>
+      </g>
+      <path d="M 647 371 L 647 395" fill="none" stroke="#94A3B8" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-slate)" data-connector="true" />
+      <text x="664" y="386" font-size="11.8" fill="#0F172A" font-weight="400" font-family="'JetBrains Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace" data-estimated-width="92.056">copy(indices)</text>
+      <text x="938" y="386" font-size="10.7" fill="#2563EB" font-weight="400" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" data-estimated-width="136.532">c* enters KV next pass</text>
+      <g id="compacted-kv-0" data-bounds="630 398 122 26">
+        <rect x="630" y="398" width="122" height="26" rx="3" fill="#E2E8F0" stroke="#FFFFFF" stroke-width="1" />
+        <text x="691.0" y="415" font-size="11" fill="#475569" font-weight="400" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" text-anchor="middle" data-estimated-width="57.420">Prefix KV</text>
+      </g>
+      <g id="compacted-kv-1" data-bounds="754 398 56 26">
+        <rect x="754" y="398" width="56" height="26" rx="3" fill="#D1FAE5" stroke="#FFFFFF" stroke-width="1" />
+        <text x="782.0" y="415" font-size="11" fill="#059669" font-weight="400" font-family="'JetBrains Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace" text-anchor="middle" data-estimated-width="6.602">r</text>
+      </g>
+      <g id="compacted-kv-2" data-bounds="812 398 56 26">
+        <rect x="812" y="398" width="56" height="26" rx="3" fill="#D1FAE5" stroke="#FFFFFF" stroke-width="1" />
+        <text x="840.0" y="415" font-size="11" fill="#059669" font-weight="400" font-family="'JetBrains Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace" text-anchor="middle" data-estimated-width="13.203">n1</text>
+      </g>
+      <g id="compacted-kv-3" data-bounds="870 398 56 26">
+        <rect x="870" y="398" width="56" height="26" rx="3" fill="#D1FAE5" stroke="#FFFFFF" stroke-width="1" />
+        <text x="898.0" y="415" font-size="11" fill="#059669" font-weight="400" font-family="'JetBrains Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace" text-anchor="middle" data-estimated-width="13.203">n2</text>
+      </g>
+      <g id="compacted-kv-4" data-bounds="928 398 56 26">
+        <rect x="928" y="398" width="56" height="26" rx="3" fill="#D1FAE5" stroke="#FFFFFF" stroke-width="1" />
+        <text x="956.0" y="415" font-size="11" fill="#059669" font-weight="400" font-family="'JetBrains Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace" text-anchor="middle" data-estimated-width="13.203">n3</text>
+      </g>
+      <text x="1000" y="416" font-size="10.7" fill="#059669" font-weight="400" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" data-estimated-width="111.708">Contiguous live KV</text>
+    </g>
+  </g>
+</svg>

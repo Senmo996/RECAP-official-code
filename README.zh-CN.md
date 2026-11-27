@@ -1,27 +1,86 @@
-# RECAP
+<div align="center">
+
+<img src="assets/recap_banner.svg" alt="RECAP：面向多模态推测解码的上下文感知预测回收框架" width="100%" />
+
+<br />
+
+[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white)](#installation)
+[![PyTorch 2.7.1](https://img.shields.io/badge/PyTorch-2.7.1%20%C2%B7%20CUDA%2012.6-EE4C2C?style=flat-square&logo=pytorch&logoColor=white)](#installation)
+[![Transformers 4.57.1](https://img.shields.io/badge/Transformers-4.57.1-FFD21E?style=flat-square&logo=huggingface&logoColor=black)](#installation)
+[![Backends](https://img.shields.io/badge/Tree%20Engine-Python%20%7C%20C%2B%2B17%20(-O3)-0F766E?style=flat-square)](#configuration)
+[![Backbones](https://img.shields.io/badge/VLM-Qwen2.5--VL%20%7C%20LLaVA-2563EB?style=flat-square)](#architecture)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-475569?style=flat-square)](LICENSE)
 
 [English](README.md) | **简体中文**
 
-本仓库提供以下论文的**官方源代码**：
+[核心特性](#highlights) · [方法与架构](#architecture) · [环境安装](#installation) · [单请求推理](#inference) · [配对评测](#紧凑评测) · [配置与接口](#保留的算法与命名) · [目录与验证](#validation)
 
+</div>
+
+---
+
+> **论文官方源代码实现**
 > **RECAP: Context-Aware Prediction Recycling with Request-Local and Persistent Memories for Multimodal Speculative Decoding**
 
-**RECAP**（REcycling Context-Aware Predictions）是一种无需训练的多模态推测解码方法。
-它复用目标模型自身的预测来加速视觉语言模型推理，无需额外的 draft model。
-为区分不同图像和文本前缀下的预测，RECAP 将跨请求保留的 token 级记忆与以二元、三元
-上下文为键的请求内记忆相结合；根据键的具体程度与基于熵的置信度融合检索到的预测，
-构建候选树并补充后缀匹配的连续序列，最后通过一次目标模型前向计算验证整棵树。
+**RECAP**（*REcycling Context-Aware Predictions*）是一种**无需训练（Training-Free）、无需额外草稿模型（Draft-Model-Free）**的多模态推测解码框架。它直接复用目标视觉语言模型（VLM）自身在历史与当前请求中经过验证的预测分布来加速自回归生成，无需训练蒸馏模型或承担双模型显存开销。
 
-本次发布提供论文核心推理方法的独立实现，支持 **Qwen2.5-VL** 和 **LLaVA / LLaVA-Next**，
-包含 Python/C++ 树构建器、可运行示例及紧凑的配对评测入口。
-评测协议及其与论文实验的关系见[紧凑评测](#紧凑评测)；
-方法组件与默认配置见[保留的算法与命名](#保留的算法与命名)。
+针对多模态场景中不同图像内容与文本前缀带来的条件分布差异，RECAP 将**跨请求持久保留的一元 token 记忆**（`U`）与**请求内隔离的二元、三元上下文记忆**（`C`、`G`）相结合；依据上下文具体程度与基于信息熵的置信度动态融合多源预测，构建结合后缀自动机连续匹配的混合候选树，并通过**单次目标模型前向计算**完成整棵候选树的并行验证与记忆回收。
 
-## 安装
+<a id="highlights"></a>
+## 核心特性
 
-已验证环境：Python 3.10、PyTorch 2.7.1 / CUDA 12.6、Transformers 4.57.1。
-底层 packed-tree attention 与 Transformers 内部接口有关，因此固定该版本。
-先根据机器安装匹配的 PyTorch / torchvision，再运行：
+- **零训练成本、单模型显存占用** — 完全复用目标模型自身输出分布，无需额外部署或训练辅助 Draft Model。
+- **双作用域多粒度记忆（`U / C / G`）** — `U` 跨请求积累可迁移的通用语言转移规律，`C` 与 `G` 在单次请求内精准捕捉当前图像与局部上文语义，并在请求结束时自动清空以避免跨图污染。
+- **具体度与信息熵联合加权融合** — 按 `(G → C → U)` 优先级顺序为命中源分配 `(0.70, 0.20, 0.10)` 先验权重，并乘以集中度因子 $\exp(-H(p))$ 动态抑制高熵不确定预测。
+- **Python / C++17 双后端混合建树引擎** — 结合优先队列最佳优先扩展（`node_budget=63`、`depth=10`）与请求内后缀自动机精确延续（最多 `+4` 节点），同时提供**免编译纯 Python 实现**与**逐位一致的 C++17 (`-O3`) PyBind11 加速扩展**。
+- **全树预测回收与原位 KV 压缩** — 单次前向验证中的所有树节点（含未进入最终接受路径的分支节点）均会回写更新 `U / C / G`，配合 `RecapKVCache` 实现动态扩容与非连续路径原位压缩。
+
+---
+
+<a id="architecture"></a>
+## 方法与系统架构
+
+<p align="center">
+  <img src="assets/recap_overview.svg" alt="RECAP 端到端多模态推测解码流水线" width="100%" />
+</p>
+
+RECAP 在目标模型上按四阶段闭环迭代执行推测解码：
+
+1. **多模态 Prefill 与持久记忆预热** — 编码输入图像与文本前缀完成首轮前向计算，用每个唯一 prompt token 的首次出现分布初始化跨请求记忆 `U`，同时构建请求内后缀自动机与可回退 KV 缓存。
+2. **双作用域检索与置信度融合** — 以 `(t-2, t-1, t)` 检索 `G`、`C`、`U`，按命中源排名先验与逆困惑度融合得到 Top-8 候选转移。
+3. **混合候选树构建与拓扑打包** — 基于深度命中率权重 `(0.68, 0.63, 0.50, 0.43, 0.40, 0.38)` 执行最佳优先扩展，合并最多 4 个后缀自动机匹配节点，生成 4D `tree_mask` 及适配各骨干网络的位置编码。
+4. **单次前向验证、全树回收与 KV 压缩** — 目标模型单次前向并行验证整棵候选树，提交最长贪心匹配路径与 1 个目标模型修正 token；整棵树所有已验证节点的 Top-8 分布统一回写至 `U / C / G`，并对 KV 缓存执行原位索引压缩。
+
+<p align="center">
+  <img src="assets/recap_memory_tree.svg" alt="双作用域记忆生命周期与打包树验证机制" width="100%" />
+</p>
+
+### 记忆层级与生命周期
+
+| 记忆组件 | 检索键粒度 | 作用域范围 | 初始化与更新策略 | 清空时机 |
+| :--- | :--- | :--- | :--- | :--- |
+| **`G`（三元记忆）** | `(t-2, t-1, t)` | 请求内局部（Request-local） | 所有经过目标模型验证的树节点实时写入 | 每次请求结束自动清空（`reset_request()`） |
+| **`C`（二元记忆）** | `(t-1, t)` | 请求内局部（Request-local） | 所有经过目标模型验证的树节点实时写入 | 每次请求结束自动清空（`reset_request()`） |
+| **`U`（一元记忆）** | `t` | 跨请求持久（Persistent） | Prefill 首次出现初始化 + 所有验证节点持续更新 | 显式调用 `model.reset_recap_cache()`（warmup / 数据集边界） |
+| **`RecapSuffixIndex`** | Prompt + 已提交序列 | 请求内局部（Request-local） | 在线后缀自动机维护当前请求精确历史 | 每次生成调用重新构建 |
+
+### 支持的视觉语言模型骨干
+
+| 模型家族 | Hugging Face 架构类 | 默认注意力实现 | 树位置编码与掩码适配 | 屏蔽视觉占位符 |
+| :--- | :--- | :--- | :--- | :--- |
+| **Qwen2.5-VL** | `Qwen2_5_VLForConditionalGeneration` | `sdpa` | 3D M-RoPE（`rope_deltas`）+ 4D `tree_mask` | `config.image_token_id` |
+| **LLaVA 1.5 / 1.6** | `LlavaForConditionalGeneration` | `eager` | 1D 因果位置偏移 + 4D 加性 `tree_mask` | `config.image_token_index` |
+| **LLaVA-Next** | `LlavaNextForConditionalGeneration` | `eager` | 1D 因果位置偏移 + 4D 加性 `tree_mask` | `config.image_token_index` |
+
+---
+
+<a id="installation"></a>
+## 环境安装
+
+> [!IMPORTANT]
+> **已验证运行环境**：Python `3.10`、PyTorch `2.7.1` / CUDA `12.6`、Transformers `4.57.1`。由于底层打包树注意力依赖 Transformers 内部掩码接口，请保持 `transformers==4.57.1`。
+
+先根据机器 CUDA 环境安装匹配的 PyTorch 与 `torchvision`，随后安装本包并运行 CPU 自检：
 
 ```bash
 git clone https://github.com/Senmo996/RECAP.git recap
@@ -30,149 +89,214 @@ python -m pip install -e .
 python -m recap self-check
 ```
 
-Python 树构建器无需编译器。C++ 实现用于原主实验的加速路径，需要 C++17 编译器和 Ninja：
+### 可选 C++17 加速树构建器（推荐实验开启）
+
+纯 Python 树构建器无需任何编译器即可运行。若需启用论文主实验使用的 C++17（`-O3`）加速路径，请确保系统装有 C++17 编译器与 `ninja`：
 
 ```bash
 python -m pip install -e '.[cpp,test]'
 python -m recap self-check --backend cpp
 ```
 
-C++ 首次运行会编译，缓存默认写入当前目录的 `outputs/cache/recap_tree/`。
-可通过 `RECAP_BUILD_DIR` 指定目录；编译时间不计入推理时间。
-也可不安装包，在本目录使用 `PYTHONPATH=src python -m recap ...`。
+- **首次运行即时编译（JIT）**：编译产物默认缓存至当前工作目录下的 `outputs/cache/recap_tree/`（可通过环境变量 `RECAP_BUILD_DIR` 自定义）；编译耗时严格排除在推理计时区域之外。
+- **免安装直接运行**：在本目录下可直接通过 `PYTHONPATH=src python -m recap ...` 启动。
 
-## 单张图片生成
+---
 
-模型权重需自行提供本地目录或 Hugging Face 模型 ID。代码库不包含模型权重。
+<a id="inference"></a>
+## 单请求多模态推理
+
+需自行提供本地模型目录或 Hugging Face 模型 ID（本代码库不包含模型权重）。
+
+### 命令行生成
 
 ```bash
 python -m recap generate \
   --model /path/to/Qwen2.5-VL-7B-Instruct \
-  --device cuda:0 --backend cpp --local-files-only \
+  --device cuda:0 \
+  --backend cpp \
+  --local-files-only \
   --image examples/shapes.png \
   --prompt 'What are the colors and shapes in this image?' \
   --max-new-tokens 64
 ```
 
-将 `--model` 换为 LLaVA-1.6 的 Hugging Face 格式模型目录即可。
-Qwen 默认使用 SDPA，LLaVA 默认使用 eager attention。纯文本请求可以省略 `--image`。
-不使用 `--local-files-only` 时允许从模型 Hub 下载。
+- **切换 LLaVA / LLaVA-Next**：将 `--model` 替换为对应的 Hugging Face 格式模型目录即可（Qwen 默认采用 `sdpa`，LLaVA 默认采用 `eager`）。
+- **纯文本请求**：直接省略 `--image` 参数。
+- **在线拉取权重**：去掉 `--local-files-only` 可允许从 Hugging Face Hub 下载。
+
+### Python 接口调用
 
 ```python
 from PIL import Image
 from recap import RecapConfig, RecapModel
 
 model = RecapModel.from_pretrained(
-    '/path/to/Qwen2.5-VL-7B-Instruct',
-    device='cuda:0',
-    config=RecapConfig(backend='cpp'),
+    "/path/to/Qwen2.5-VL-7B-Instruct",
+    device="cuda:0",
+    config=RecapConfig(backend="cpp"),
     local_files_only=True,
 )
-inputs = model.prepare_inputs('Describe this image.', Image.open('examples/shapes.png').convert('RGB'))
-result = model.recap_generate(**inputs, max_new_tokens=64)
-answer = model.tokenizer.decode(result.sequences[0, result.prompt_length:], skip_special_tokens=True)
-print(answer)
 
-# 基准边界、warmup 后或需要隔离请求流时清空持久预测记忆。
+image = Image.open("examples/shapes.png").convert("RGB")
+inputs = model.prepare_inputs("Describe this image.", image)
+
+result = model.recap_generate(**inputs, max_new_tokens=64)
+answer = model.tokenizer.decode(
+    result.sequences[0, result.prompt_length:],
+    skip_special_tokens=True,
+)
+print(answer)
+print(f"生成 {result.generated_tokens} tokens，吞吐 {result.tokens_per_second:.2f} tok/s")
+
+# 在基准切换边界、warmup 结束后或需要隔离独立请求流时清空跨请求持久记忆 U
 model.reset_recap_cache()
 ```
 
-## 紧凑评测
+---
 
-输入为有序 JSONL，每行一个请求。`image` 路径相对 JSONL 所在目录。
-记录可以使用 `prompt`，也可以使用处理器 chat template 接受的 `messages` 提供完整多轮历史。
-每次生成都创建新的上下文记忆；显式提供历史不会复用前一次请求的 KV cache。
+<a id="紧凑评测"></a>
+<a id="evaluation"></a>
+## 紧凑配对评测
+
+`recap evaluate` 读取有序 JSONL 请求清单，逐样本交替对比 `target` 与 `recap` 的端到端性能与输出一致性。`image` 字段路径相对于该 JSONL 文件所在目录解析；每条记录既可提供单轮 `prompt`，也可通过处理器 chat template 支持的 `messages` 字段传入完整多轮对话历史：
 
 ```json
-{"id":"sample-1","image":"shapes.png","prompt":"Describe the image."}
+{"id": "sample-1", "image": "shapes.png", "prompt": "Describe the image."}
 ```
 
-小规模前台运行：
+每次生成调用都会重建全新的上下文记忆（`C`、`G` 与后缀自动机）；显式传入多轮 `messages` 不会复用上一条请求的 KV cache。
+
+### 小规模前台运行
 
 ```bash
 python -m recap evaluate \
   --model /path/to/Qwen2.5-VL-7B-Instruct \
-  --device cuda:0 --backend cpp --local-files-only \
-  --input examples/requests.jsonl --output outputs/eval/example \
-  --max-new-tokens 64 --require-token-match
+  --device cuda:0 \
+  --backend cpp \
+  --local-files-only \
+  --input examples/requests.jsonl \
+  --output outputs/eval/example \
+  --max-new-tokens 64 \
+  --require-token-match
 ```
 
-长评测使用文件 launcher 和命名 tmux session：
+### 长时评测（命名 `tmux` 启动器）
+
+长时评测推荐使用文件式启动脚本创建命名 `tmux` 会话，确保完整留存日志与退出状态码：
 
 ```bash
 PYTHON_BIN=/path/to/python bash scripts/launch_recap.sh \
   --model /path/to/Qwen2.5-VL-7B-Instruct \
-  --device cuda:0 --backend cpp --local-files-only \
-  --input /path/to/requests.jsonl --output outputs/eval/my-run
+  --device cuda:0 \
+  --backend cpp \
+  --local-files-only \
+  --input /path/to/requests.jsonl \
+  --output outputs/eval/my-run
 ```
 
-launcher 会打印 session、日志和状态文件路径；日志在 `outputs/logs/eval/`，
-名称以时间戳开头。用 `tmux attach -t <session>` 查看，用
-`tmux kill-session -t <session>` 停止。正常完成的 `.status` 包含 `exit_code=0`。
-同名评测结果目录不会被覆盖。
+- **会话与日志规范**：启动后立即打印 `tmux_session`、`run_tag`、`launcher_log` 与 `status_file`，日志统一按时间戳前缀归档于 `outputs/logs/eval/`。
+- **监控与终止**：使用 `tmux attach -t <session>` 查看实时输出，使用 `tmux kill-session -t <session>` 停止任务。
+- **防覆盖与状态校验**：正常结束时 `.status` 写入 `exit_code=0`；已存在的评测输出目录不会被覆盖。
 
-每个样本交替执行 target / recap 顺序，warmup 后清空预测记忆。输出：
+### 输出文件与核心指标
 
-- `results.jsonl`：接受长度、候选节点数、耗时、token 哈希和逐 token 一致性。
-- `summary.json`：记录数、均值/中位数/P90 接受长度、speedup 和一致性比例。
+评测器在样本间交替执行 `(target, recap)` 与 `(recap, target)` 以消除显卡负载波动偏差，并在 warmup 后自动清空预测记忆：
 
-评测默认不 decode、不保存生成文本；只有显式传入 `--save-decoded-output` 才保存文本。
-`--require-token-match` 在输出不一致时以非零状态退出，同时保留结果供诊断。
-speedup 为每个请求的 RECAP tokens/s 除以 target tokens/s。
-接受长度不包含 root 和 correction；每次迭代产出量不包含 prefill 得到的首个 token。
+| 输出文件 | 包含的核心字段 |
+| :--- | :--- |
+| **`results.jsonl`** | 逐样本记录 `generated_tokens`、`elapsed_seconds`、`tokens_per_second`、`speedup`、`iterations`、`average_accept_length`、`average_tokens_per_iteration`、逐步 `acceptance_lengths` 与 `candidate_counts`、SHA-256 token 哈希、`output_token_match` 及 `execution_order`。 |
+| **`summary.json`** | 汇总 `num_records`、均值/中位数/P90/最大接受长度、`avg_tokens_per_iteration`、均值/中位数/最大样本加速比、`sample_speedup_gt_1_ratio`、`accept_le_0_5_ratio`、`output_token_match_ratio` 以及完整运行配置元数据。 |
 
-计时包含图像编码、prefill、树构建、验证和提交，不包含输入预处理、模型加载、
-KV 缓冲预分配或扩展编译。这是可运行性与配对性能检查入口，不能直接替代原论文
-固定数据清单、请求顺序与计时协议。最小版每次重新编码图片，不保留旧评测器的跨轮图像特征缓存。
-fp16/bf16 的 packed 与逐 token 矩阵计算可能产生舍入差异，因此记录实际 token 一致率。
+<details>
+<summary><strong>评测输出策略、计时口径与论文实验协议说明</strong></summary>
 
-## 保留的算法与命名
+- **紧凑无解码默认策略**：评测默认不将生成的 token ID 解码为文本，也不在 `results.jsonl` 中写入 `decoded_output`；仅在显式传入 `--save-decoded-output` 时保存生成文本。启用 `--require-token-match` 时，若任意配对样本输出不一致将以非零状态码退出，同时完整保留结果文件供诊断。
+- **指标口径**：
+  - 单请求 `speedup` = `recap.tokens_per_second / target.tokens_per_second`。
+  - `average_accept_length` 统计每步验证命中的草稿节点数（不含已提交的 root 节点与目标模型追加的 correction token）。
+  - `average_tokens_per_iteration` = `(generated_tokens - 1) / iterations`（不含 prefill 阶段产出的首个 token）。
+- **计时边界**：包含图像编码、prefill、候选树构建、树前向验证与提交；不包含输入预处理、模型加载、KV 缓冲区预分配及 C++ 扩展编译。
+- **与原论文完整实验的关系**：本入口用于可运行性验证与配对性能检查，不能直接替代原论文的固定数据集清单、请求流顺序及跨轮图像特征缓存评测器。由于 `float16` / `bfloat16` 下打包矩阵乘与逐 token 矩阵乘存在浮点舍入差异，`summary.json` 会如实报告观测到的 `output_token_match_ratio`。
 
-默认使用论文主配置：Top-8 预测行、最大深度 10、63 个 transition 候选节点，
-后缀检索最多额外加入 4 个节点；root 不计入该预算。`fusion=prior_confidence`
-按可用源的具体程度排序分配 `(0.70, 0.20, 0.10)` 先验，并乘以 `exp(-entropy)`。
-`fusion=fixed` 保留固定先验对照。
+</details>
 
-- `RecapMemory`：U 跨请求保留，C/G 每个请求重新建立；prefill 只初始化 U。
-- `recap_fuse()`：多粒度预测行的置信度融合。
-- `build_recap_tree()`：Python / C++ best-first tree 与后缀路径合并。
-- `RecapSuffixIndex`：只写入 prompt 和已提交 token 的后缀自动机。
-- `RecapModel.recap_generate()`：整棵树一次验证，提交最长匹配路径和 target correction。
-- `reset_recap_cache()`：清空持久记忆。
+---
 
-所有经过 target 验证的节点都更新预测记忆，包括最终未提交的节点。
-同一次 target forward 中，同一个记忆 key 的首个预测行生效。
-解码当前只支持无 padding、batch size 1、单设备、greedy，不接受 sampling 参数。
-停止条件沿用原评测器：EOS/EOD 和 tokenizer 的全部 special token。
-模型对象带有持久状态，请按顺序调用。
+<a id="保留的算法与命名"></a>
+<a id="configuration"></a>
+## 保留的算法配置与公共接口
 
-## 目录与验证
+`RecapConfig` 默认采用论文主实验配置：
+
+| 配置项 | 默认值 | 取值范围 / 可选值 | 功能说明 |
+| :--- | :---: | :---: | :--- |
+| `top_k` | `8` | `>= 1` | 每个记忆键保留的预测候选宽度及树每层分支上限 |
+| `depth` | `10` | `>= 1` | 候选树自根节点起的最大扩展深度 |
+| `node_budget` | `63` | `>= 1` | 最佳优先转移候选节点预算（不含 root；后缀匹配可额外补充最多 `+4` 节点） |
+| `suffix_tokens` | `4` | `0 .. 4` | 后缀自动机单步最多注入的连续匹配节点数 |
+| `fusion` | `"prior_confidence"` | `"prior_confidence"` \| `"fixed"` | 按可用源具体度分配 `(0.70, 0.20, 0.10)` 先验并乘以 $\exp(-H(p))$，或使用 `fixed` 固定先验对照 |
+| `backend` | `"python"` | `"python"` \| `"cpp"` | 免编译纯 Python 建树后端，或 C++17 PyBind11 CPU 加速后端 |
+
+### 核心模块与运行契约
+
+- **`RecapMemory`** — 维护跨请求持久记忆 `U` 与请求内记忆 `C` / `G`；prefill 仅初始化 `U`。所有经目标模型验证的树节点（含未提交分支）均更新预测记忆；同一次目标模型前向中，同一记忆 key 的首个预测行生效。
+- **`recap_fuse()`** — 多粒度上下文预测行的具体度与熵置信度融合。
+- **`build_recap_tree()`** — Python / C++ 最佳优先候选树构建、后缀延续路径注入与 4D 拓扑掩码缓存。
+- **`RecapSuffixIndex`** — 仅索引当前请求 prompt 与已提交 token 的在线后缀自动机。
+- **`RecapModel.recap_generate()`** — 单次目标前向验证整棵树并提交最长匹配路径与 target correction（亦支持 `method="target"` 同基建逐 token 对照）。
+- **`RecapModel.reset_recap_cache()`** — 清空跨请求持久记忆 `U` 与拓扑缓存。
+
+> [!WARNING]
+> **解码运行约束**：当前实现面向**无 padding 输入、batch size = 1、单设备、贪心解码（Greedy）**，不支持温度或采样参数。停止条件严格沿用原评测器约定：`EOS`、`EOD` 及 tokenizer 的全部特殊 token 均为停止边界（即使出现在候选树匹配路径内部也会立即截断）。模型实例带有可变持久状态，请按顺序串行调用。
+
+---
+
+<a id="validation"></a>
+## 目录结构与验证记录
 
 ```text
-src/recap/
-  model.py          # RecapModel 和解码流程
-  memory.py         # U/C/G 记忆与融合
-  tree.py           # 树构建、topology packing 和匹配
-  recap_tree.cpp    # 可选 C++ CPU hot path
-  suffix.py         # 后缀自动机
-  cache.py          # 可回退、可压缩的 KV cache
-  backbones/        # Qwen/LLaVA 的树注意力适配
-  cli.py            # 独立运行入口
-  evaluation.py     # 紧凑指标与 summary
-tests/              # 记忆作用域、两种树实现、缓存与微型模型一致性
-examples/           # 两条请求和自包含示例图片
-scripts/            # tmux launcher
+recap/
+├── assets/                   # 项目头图、端到端流水线图与双作用域记忆验证矢量图
+├── examples/                 # 自包含几何示例图片与示例 JSONL 请求
+├── scripts/                  # 命名 tmux 评测启动脚本（自动管理日志与 .status 状态）
+├── src/recap/
+│   ├── model.py              # RecapModel 封装与推测解码主循环
+│   ├── config.py             # RecapConfig 参数校验与论文默认配置
+│   ├── memory.py             # U/C/G 双作用域记忆与置信度加权融合
+│   ├── tree.py               # 最佳优先建树、拓扑打包与贪心路径验证
+│   ├── recap_tree.cpp        # 可选 C++17 (-O3) PyBind11 CPU 建树热点实现
+│   ├── fast_tree.py          # C++ 扩展按需编译加载器
+│   ├── suffix.py             # 请求内在线后缀自动机（RecapSuffixIndex）
+│   ├── cache.py              # 支持动态扩容与非连续原位压缩的 RecapKVCache
+│   ├── backbones/            # Qwen2.5-VL 与 LLaVA / LLaVA-Next 树注意力适配层
+│   ├── evaluation.py         # 配对评测统计指标、哈希校验与 summary 汇总
+│   └── cli.py                # 独立命令行入口（self-check / generate / evaluate）
+└── tests/                    # 记忆作用域、Python/C++ 树一致性、KV 缓存与微型模型测试
 ```
+
+### 运行单元测试
 
 ```bash
 mkdir -p outputs
 RECAP_TEST_CPP=1 python -m pytest -q --basetemp=outputs/test-tmp
 ```
 
-不开启 `RECAP_TEST_CPP=1` 时跳过编译器检查；其余测试在 CPU 上运行，不下载模型。
-来源及许可证见 [NOTICE.md](NOTICE.md)。
+未设置 `RECAP_TEST_CPP=1` 时自动跳过依赖编译器的 C++ 一致性测试；其余全部测试均在 CPU 上离线运行，无需下载任何模型权重。
 
-2026-10-13 抽取验证：11 项测试通过；160 组树与 200 次后缀更新和原实现一致。
-Qwen2.5-VL-7B、LLaVA-1.6-7B 各运行 1 条文本请求和 1 条图像请求，
-最多生成 32 tokens，均与相同 target 的逐 token 解码一致。wheel 在隔离目录
-安装后通过独立导入及 C++ 自检。这些是可运行性检查，不是完整性能复现实验。
+### 抽取与一致性验证摘要
+
+| 验证维度 | 验证范围与结果 |
+| :--- | :--- |
+| **自动化测试套件** | 11/11 项单元与集成测试全部通过（覆盖记忆隔离、KV 扩容压缩、中途特殊 token 截断等） |
+| **双后端算法等价性** | 160 组随机树构建与 200 次后缀自动机更新与原始实验库逐项完全一致 |
+| **端到端模型对齐** | `Qwen2.5-VL-7B-Instruct` 与 `LLaVA-1.6-7B` 各完成文本与图像请求验证（上限 32 tokens），均与同模型逐 token 贪心解码完全一致 |
+| **独立打包验证** | 构建 wheel 并在隔离目录安装后，独立导入与 `--backend cpp` 自检全部通过 |
+
+*（注：上述记录为代码抽取后的功能与数值一致性检查，不等同于论文完整基准数据集的性能复现实验。）*
+
+---
+
+## 来源说明与开源协议
+
+本项目基于 [Apache-2.0 许可证](LICENSE) 开源。代码抽取来源说明及骨干适配模块的第三方版权声明详见 [NOTICE.md](NOTICE.md)。
