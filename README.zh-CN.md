@@ -7,7 +7,7 @@
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white)](#installation)
 [![PyTorch 2.7.1](https://img.shields.io/badge/PyTorch-2.7.1%20%C2%B7%20CUDA%2012.6-EE4C2C?style=flat-square&logo=pytorch&logoColor=white)](#installation)
 [![Transformers 4.57.1](https://img.shields.io/badge/Transformers-4.57.1-FFD21E?style=flat-square&logo=huggingface&logoColor=black)](#installation)
-[![Backends](https://img.shields.io/badge/Tree%20Engine-Python%20%7C%20C%2B%2B17%20(-O3)-0F766E?style=flat-square)](#configuration)
+[![Backends](https://img.shields.io/badge/Tree%20Engine-Python%20%7C%20C%2B%2B17%20%28--O3%29-0F766E?style=flat-square)](#configuration)
 [![Backbones](https://img.shields.io/badge/VLM-Qwen2.5--VL%20%7C%20LLaVA-2563EB?style=flat-square)](#architecture)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-475569?style=flat-square)](LICENSE)
 
