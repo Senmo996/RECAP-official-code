@@ -26,6 +26,10 @@ test = ["pytest>=8"]
 [project.scripts]
 recap = "recap.cli:main"
 
+[project.urls]
+Paper = "https://arxiv.org/abs/2611.05894"
+Repository = "https://github.com/Senmo996/RECAP-official-code"
+
 [tool.setuptools.packages.find]
 where = ["src"]
 

@@ -1,9 +1,22 @@
 <div align="center">
 
-<img src="assets/recap_banner.png" alt="RECAP: Context-Aware Prediction Recycling for Multimodal Speculative Decoding" width="100%" />
+<h1>
+  <img src="assets/recap_logo.png" alt="RECAP Logo" width="48" align="absmiddle" />
+  &nbsp;RECAP
+</h1>
+<p><strong>Context-Aware Prediction Recycling with Request-Local and Persistent Memories for Multimodal Speculative Decoding</strong></p>
 
-<br />
+<p>
+  Hengjie Zhu<sup>1,2</sup> &middot;
+  Dayan Wu<sup>1*</sup> &middot;
+  Xinze Liu<sup>1,2</sup> &middot;
+  Peng Fu<sup>1</sup> &middot;
+  Zheng Lin<sup>1</sup> &middot;
+  Weiping Wang<sup>1</sup><br />
+  <sub><sup>1</sup>Institute of Information Engineering, Chinese Academy of Sciences &nbsp;&middot;&nbsp; <sup>2</sup>School of Cyber Security, University of Chinese Academy of Sciences</sub>
+</p>
 
+[![arXiv](https://img.shields.io/badge/arXiv-2611.05894-B31B1B?style=flat-square&logo=arxiv&logoColor=white)](https://arxiv.org/abs/2611.05894)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white)](#installation)
 [![PyTorch 2.7.1](https://img.shields.io/badge/PyTorch-2.7.1%20%C2%B7%20CUDA%2012.6-EE4C2C?style=flat-square&logo=pytorch&logoColor=white)](#installation)
 [![Transformers 4.57.1](https://img.shields.io/badge/Transformers-4.57.1-FFD21E?style=flat-square&logo=huggingface&logoColor=black)](#installation)
@@ -13,47 +26,55 @@
 
 **English** | [简体中文](README.zh-CN.md)
 
-[Highlights](#highlights) · [Architecture](#architecture) · [Installation](#installation) · [Inference](#inference) · [Evaluation](#compact-evaluation) · [Configuration & API](#algorithm-and-api) · [Validation](#validation)
+[Highlights](#highlights) · [Method](#architecture) · [Results](#results) · [Installation](#installation) · [Inference](#inference) · [Evaluation](#compact-evaluation) · [API](#algorithm-and-api) · [Citation](#citation)
 
 </div>
 
 ---
 
-> **Official Implementation**
-> **RECAP: Context-Aware Prediction Recycling with Request-Local and Persistent Memories for Multimodal Speculative Decoding**
+> **Official Implementation** of [**RECAP** (arXiv:2611.05894)](https://arxiv.org/abs/2611.05894): a **training-free, draft-model-free** multimodal speculative decoding framework that accelerates vision-language models (VLMs) using only the target model's own verified predictions—adding **0 extra parameters** and **0 GiB GPU draft weights**.
 
-**RECAP** (*REcycling Context-Aware Predictions*) is a **training-free, draft-model-free** framework for multimodal speculative decoding. Rather than training or hosting an auxiliary draft network, RECAP accelerates vision-language model (VLM) generation by recycling the target model's own verified token predictions across and within requests.
-
-To reconcile reusable linguistic patterns with image- and prompt-specific semantics, RECAP pairs a **cross-request persistent unigram memory** (`U`) with **request-local bigram and trigram memories** (`C`, `G`). Retrieved candidate distributions are fused by context specificity and entropy-derived confidence, assembled into a hybrid candidate tree augmented with suffix-matched continuations, and verified in a **single target-model forward pass**.
+Existing token-only prediction recycling indexes cached predictions solely by the last token, causing **condition aliasing** across distinct images and text prefixes—especially at visually sensitive decoding states. **RECAP** (*REcycling Context-Aware Predictions*) resolves this by combining a **cross-request persistent unigram memory** (`U`) with **request-local bigram and trigram memories** (`C`, `G`), fusing multi-granularity predictions via specificity priors and entropy-based confidence, expanding a best-first candidate tree augmented with suffix continuations, and verifying the entire tree in a **single target-model forward pass**.
 
 <a id="highlights"></a>
 ## Key Highlights
 
-- **Zero Training, Single-Model Footprint** — Accelerates greedy VLM decoding without auxiliary draft weights, distillation pipelines, or extra model memory.
-- **Dual-Scope Hierarchical Memory (`U / C / G`)** — Retains generalizable token transitions across requests in `U` while isolating visual and prefix-specific dynamics in request-local `C` and `G`.
-- **Specificity & Entropy-Aware Fusion** — Combines multi-order memory hits in `(G → C → U)` rank order using specificity priors `(0.70, 0.20, 0.10)` weighted by concentration $\exp(-H(p))$.
-- **Dual-Backend Hybrid Tree Builder** — Expands best-first candidate trees (`node_budget=63`, `depth=10`) with request-local Suffix Automaton continuations (`+4` nodes) via either a **compiler-free Python backend** or an **optimized C++17 (`-O3`) PyBind11 hot path** with bit-exact parity.
-- **Full-Tree Recycling & Live KV Compaction** — Every target-verified node (including off-path branches) enriches `U / C / G`, while `RecapKVCache` compacts accepted KV slots in place.
+- **Zero Training & Single-Model Footprint** — Accelerates lossless greedy VLM decoding without auxiliary draft checkpoints, distillation data, or extra GPU model memory (host proposal state ≤ 8.70 MiB at default budget).
+- **Dual-Scope Multi-Granularity Memory (`U / C / G`)** — Separates lexical prefixes via 1-, 2-, and 3-token keys while isolating image-conditioned transitions in request-local `C` and `G` and retaining broad coverage in persistent `U`.
+- **Specificity & Entropy-Confidence Fusion** — Ranks available `(G → C → U)` hits with priors `(0.70, 0.20, 0.10)` modulated by concentration $\exp(-H(p))$ to reinforce consensus candidates while suppressing diffuse distributions.
+- **Dual-Backend Hybrid Tree Engine** — Combines best-first expansion (`node_budget=63`, `depth=10`) with request-local Suffix Automaton continuations (`+4` nodes) via a **compiler-free Python backend** or a bit-exact **C++17 (`-O3`) PyBind11 extension**.
+- **Full-Tree Recycling & In-Place KV Compaction** — Recycles predictions from every verified node (including off-path branches) back into `U / C / G`, while `RecapKVCache` compacts accepted KV slots in place.
 
 ---
 
 <a id="architecture"></a>
-## Architecture & Method Overview
+## Method & Architecture
+
+### Motivation: Condition Aliasing in Multimodal Recycling
 
 <p align="center">
-  <img src="assets/recap_overview.png" alt="RECAP End-to-End Speculative Decoding Pipeline" width="100%" />
+  <img src="assets/recap_intro.png" alt="The role of context in multimodal prediction recycling (Paper Fig. 1)" width="85%" />
+</p>
+<p align="center">
+  <sub><em>Figure 1 from the paper: token-only recycling conflates predictions across prefixes and images, failing most often at image-sensitive states. RECAP retrieves and fuses multi-granularity context memories.</em></sub>
 </p>
 
-Each speculative decoding step executes a tight four-stage closed loop on the target VLM:
-
-1. **Multimodal Prefill & Seeding** — Encodes RGB image(s) and text prompt in a single prefill pass, seeding persistent unigram memory `U` (first occurrence per unique prompt token) and initializing the request-local suffix index and rewindable KV cache.
-2. **Dual-Scope Lookup & Confidence Fusion** — Queries `(t-2, t-1, t)` across `G`, `C`, and `U`, weighting available distributions by rank prior and inverse perplexity before selecting Top-8 transitions.
-3. **Hybrid Candidate Tree Construction** — Performs best-first priority expansion modulated by empirical depth hit-masses `(0.68, 0.63, 0.50, 0.43, 0.40, 0.38)`, injects up to 4 suffix-matched continuation tokens, and packs a 4D tree attention mask with backbone-specific position IDs.
-4. **Single-Pass Verification & Full-Tree Recycling** — Verifies all candidate branches in one target pass, commits the longest exact greedy path plus one target correction token, recycles Top-8 distributions from **all** verified nodes into `U / C / G`, and compacts live KV buffers.
+### The RECAP Framework
 
 <p align="center">
-  <img src="assets/recap_memory_tree.png" alt="Dual-Scope Memory Lifecycle and Packed Tree Verification" width="100%" />
+  <img src="assets/recap_overview.png" alt="The RECAP framework (Paper Fig. 2)" width="100%" />
 </p>
+<p align="center">
+  <sub><em>Figure 2 from the paper: end-to-end speculative decoding loop spanning dual-scope context memory (A), confidence-aware fusion (B), best-first tree construction (C), suffix sequence reuse (D), and single-pass target verification (E).</em></sub>
+</p>
+
+Each speculative step runs a five-stage closed loop directly on the target VLM:
+
+1. **(A) Dual-Scope Context Memory** — Prefill encodes the RGB image(s) and text prompt, seeding persistent unigram memory `U` from each unique prompt token's first occurrence; request-local bigram/trigram maps `C` and `G` reset per request so their entries stay implicitly conditioned on the current image.
+2. **(B) Confidence-Aware Fusion** — Keys `(t-2, t-1, t)` query `G`, `C`, and `U`; available Top-8 rows are fused by specificity rank priors `(0.70, 0.20, 0.10)` weighted by inverse perplexity $\exp(-H(p))$ and renormalized.
+3. **(C) Best-First Tree Construction** — Expands candidate paths prioritized by path probability modulated by empirical depth hit-masses `(0.68, 0.63, 0.50, 0.43, 0.40, 0.38)`, re-querying and fusing under each node's path context up to `node_budget=63` and `depth=10`.
+4. **(D) Sequence Reuse** — A request-local suffix automaton (`RecapSuffixIndex`) over the prompt and committed history merges up to 4 contiguous continuation tokens via shared prefixes, packed with a 4D ancestral `tree_mask` and backbone-specific position IDs.
+5. **(E) Target Verification & Full-Tree Recycling** — One packed target forward pass verifies all branches in parallel, commits the longest greedy-matching path plus one target-selected token, refreshes `U / C / G` from **all** evaluated nodes (including uncommitted branches), and compacts live KV buffers via `RecapKVCache`.
 
 ### Memory Scope Hierarchy
 
@@ -74,16 +95,40 @@ Each speculative decoding step executes a tight four-stage closed loop on the ta
 
 ---
 
+<a id="results"></a>
+## Main Results
+
+Summary of paper results (Tables 1 & 2 in [arXiv:2611.05894](https://arxiv.org/abs/2611.05894)) under greedy decoding (batch size 1, max 200 new tokens, NVIDIA A100-SXM4-80GB). **Single-Turn Avg** averages across 7 benchmarks (MMT-Bench, SEED-Bench, ScienceQA, OCRBench, ChartQA, MathVista, TextVQA; 1,000 inputs each); **MMSpec Overall** reports turn-weighted averages across 6 categories (723 turns including multi-turn dialogues).
+
+| Backbone | Method | Single-Turn Avg $S$ ($\times$) | Single-Turn Avg $\tau$ | MMSpec Overall $S$ ($\times$) | MMSpec Overall $\tau$ |
+| :--- | :--- | :---: | :---: | :---: | :---: |
+| **Qwen2.5-VL-7B** | PLD | 1.16 | 1.16 | 1.23 | 1.22 |
+| | Lookahead | 1.12 | 1.60 | 1.36 | 1.71 |
+| | SAM | 1.14 | 1.35 | 1.10 | 1.24 |
+| | Tree Recycling | 1.22 | 1.57 | 1.22 | 1.51 |
+| | Token Recycling | 1.51 | 2.71 | 1.56 | 2.57 |
+| | **RECAP (Ours)** | **1.66** | **3.02** | **1.89** | **2.77** |
+| **LLaVA-1.6-7B** | PLD | 1.06 | 1.30 | 1.21 | 1.48 |
+| | Lookahead | 0.79 | 1.73 | 0.92 | 1.46 |
+| | SAM | 1.16 | 1.32 | 1.14 | 1.29 |
+| | Tree Recycling | 1.25 | 1.55 | 1.27 | 1.56 |
+| | Token Recycling | 1.37 | 2.55 | 1.43 | 2.55 |
+| | **RECAP (Ours)** | **1.56** | **2.92** | **1.59** | **2.85** |
+
+<sub><em>Note: In the paper tables, acceptance length $\tau = 1 + \bar{a}$ includes the target-selected correction token. Peak speedups reach <strong>2.19&times;</strong> on MathVista and <strong>2.09&times;</strong> on MMSpec Multi-turn (Qwen2.5-VL-7B), and <strong>1.81&times;</strong> on OCRBench and <strong>1.73&times;</strong> on MMSpec Multi-turn (LLaVA-1.6-7B).</em></sub>
+
+---
+
 <a id="installation"></a>
 ## Installation
 
 > [!IMPORTANT]
 > **Validated Environment**: Python `3.10`, PyTorch `2.7.1` / CUDA `12.6`, and Transformers `4.57.1`. `transformers==4.57.1` is pinned because packed tree attention interfaces directly with internal attention mask hooks.
 
-Install a matching PyTorch and `torchvision` build for your CUDA platform, then install `recap-vlm`:
+Install a matching PyTorch and `torchvision` build for your CUDA platform, then install `recap-vlm` and run the offline CPU smoke check:
 
 ```bash
-git clone https://github.com/Senmo996/RECAP.git recap
+git clone https://github.com/Senmo996/RECAP-official-code.git recap
 cd recap
 python -m pip install -e .
 python -m recap self-check
@@ -91,14 +136,14 @@ python -m recap self-check
 
 ### Optional C++17 Tree Builder (Recommended for Experiments)
 
-The pure Python tree builder works out of the box with no compiler. To enable the optimized C++17 (`-O3`) PyBind11 tree builder used in the main experiments (requires a C++17 compiler and `ninja`):
+The pure Python tree builder works out of the box with no compiler. To enable the optimized C++17 (`-O3`) PyBind11 tree builder used in the paper's main experiments (requires a C++17 compiler and `ninja`):
 
 ```bash
 python -m pip install -e '.[cpp,test]'
 python -m recap self-check --backend cpp
 ```
 
-- **JIT Build Cache**: Compiled automatically on first use under `outputs/cache/recap_tree/` (override via `RECAP_BUILD_DIR`). JIT compilation happens outside timed inference regions.
+- **JIT Build Cache**: Compiled automatically on first use under `outputs/cache/recap_tree/` (override via `RECAP_BUILD_DIR`). JIT compilation is strictly excluded from timed inference regions.
 - **Zero-Install Execution**: Run directly from a source checkout via `PYTHONPATH=src python -m recap ...`.
 
 ---
@@ -106,7 +151,7 @@ python -m recap self-check --backend cpp
 <a id="inference"></a>
 ## Single-Request Inference
 
-Provide either a local Hugging Face model directory or a Hub model ID (weights are not bundled).
+Provide either a local Hugging Face model directory or a Hub model ID (model weights are not bundled).
 
 ### Command-Line Interface
 
@@ -184,7 +229,7 @@ python -m recap evaluate \
 
 ### Background Evaluation via Named `tmux` Session
 
-For long benchmark runs, use the file-based `tmux` launcher so logs and exit statuses are reliably persisted:
+For long benchmark runs, use the `tmux` launcher so logs and exit statuses are reliably persisted:
 
 ```bash
 PYTHON_BIN=/path/to/python bash scripts/launch_recap.sh \
@@ -213,13 +258,13 @@ Between samples, the evaluator alternates execution order—`(target, recap)` on
 <summary><strong>Evaluation Protocol, Compact Output Policy & Timing Boundaries</strong></summary>
 
 - **Compact No-Decode Default**: By default, `evaluate` neither decodes generated token IDs into text nor writes `decoded_output` to `results.jsonl`. Pass `--save-decoded-output` only when qualitative text inspection is needed.
-- **Strict Token Parity Check**: With `--require-token-match`, any mismatch between paired `target` and `recap` token sequences raises a non-zero exit code after saving `results.jsonl` and `summary.json` for diagnosis.
+- **Strict Token Parity Check**: With `--require-token-match`, any mismatch between paired `target` and `recap` token sequences exits with a non-zero status code after saving `results.jsonl` and `summary.json` for diagnosis.
 - **Metric Definitions**:
   - Per-request `speedup` = `recap.tokens_per_second / target.tokens_per_second`.
-  - `average_accept_length` counts accepted draft nodes per verification step (excluding the already-committed root token and the target correction token).
+  - `average_accept_length` counts accepted draft nodes per verification step (excluding the already-committed root token and the target correction token; adding 1 yields the paper's $\tau$).
   - `average_tokens_per_iteration` = `(generated_tokens - 1) / iterations` (excluding the initial token produced by prefill).
 - **Timing Region**: Includes vision encoding, prefill, candidate tree construction, packed tree verification, and KV commitment. Excludes input preprocessing, model loading, initial KV buffer preallocation, and C++ extension compilation.
-- **Scope vs. Paper Benchmarks**: This compact evaluator provides self-contained functional and paired speedup checks; it does not replace the paper's full dataset manifests, fixed benchmark request streams, or cross-turn image feature cache. Because packed matrix multiplications and token-by-token GEMVs can differ under `float16` / `bfloat16` rounding, `summary.json` explicitly reports `output_token_match_ratio`.
+- **Scope vs. Paper Benchmarks**: This compact evaluator provides self-contained functional and paired speedup checks; it does not replace the paper's full dataset manifests, fixed benchmark request streams, or cross-turn image feature cache. Because packed matrix multiplications and token-by-token GEMVs can differ slightly under `float16` / `bfloat16` rounding, `summary.json` explicitly reports `output_token_match_ratio`.
 
 </details>
 
@@ -227,9 +272,9 @@ Between samples, the evaluator alternates execution order—`(target, recap)` on
 
 <a id="algorithm-and-api"></a>
 <a id="configuration"></a>
-## Configuration, Algorithm & API
+## Configuration & Public API
 
-Default settings match the main configuration reported in the paper:
+Default settings in `RecapConfig` match the main configuration reported in the paper:
 
 | Parameter | Default | Valid Range / Options | Role in RECAP |
 | :--- | :---: | :---: | :--- |
@@ -255,11 +300,11 @@ Default settings match the main configuration reported in the paper:
 ---
 
 <a id="validation"></a>
-## Repository Layout & Validation
+## Repository Layout & Verification
 
 ```text
 recap/
-├── assets/                   # Project banner, architecture, and memory lifecycle figures
+├── assets/                   # Project logo and paper figures (motivation Fig. 1 and framework overview Fig. 2)
 ├── examples/                 # Self-contained synthetic image fixture + sample JSONL requests
 ├── scripts/                  # Named tmux launcher with structured logs and .status files
 ├── src/recap/
@@ -284,9 +329,9 @@ mkdir -p outputs
 RECAP_TEST_CPP=1 python -m pytest -q --basetemp=outputs/test-tmp
 ```
 
-Omitting `RECAP_TEST_CPP=1` skips compiler-dependent C++ parity checks; all remaining tests execute on CPU without downloading model weights.
+Omitting `RECAP_TEST_CPP=1` skips compiler-dependent C++ parity checks; all remaining tests execute offline on CPU without downloading model weights.
 
-### Extraction & Parity Verification Summary
+### Verification Summary
 
 | Verification Dimension | Scope & Result |
 | :--- | :--- |
@@ -295,7 +340,24 @@ Omitting `RECAP_TEST_CPP=1` skips compiler-dependent C++ parity checks; all rema
 | **End-to-End VLM Parity** | `Qwen2.5-VL-7B-Instruct` and `LLaVA-1.6-7B` verified on text + image prompts (up to 32 tokens), matching greedy `target` decoding token-for-token |
 | **Packaging Check** | Built wheel verified in an isolated environment for standalone `import recap` and `--backend cpp` self-checks |
 
-*(Note: Extraction checks validate functional and algorithmic equivalence rather than reproducing full-scale benchmark timing runs.)*
+*(Note: Verification checks validate functional and algorithmic equivalence rather than reproducing full-scale benchmark timing runs.)*
+
+---
+
+<a id="citation"></a>
+## Citation
+
+If you find RECAP useful in your research, please consider citing our paper ([arXiv:2611.05894](https://arxiv.org/abs/2611.05894)):
+
+```bibtex
+@article{zhu2026recap,
+  title   = {RECAP: Context-Aware Prediction Recycling with Request-Local and Persistent Memories for Multimodal Speculative Decoding},
+  author  = {Zhu, Hengjie and Wu, Dayan and Liu, Xinze and Fu, Peng and Lin, Zheng and Wang, Weiping},
+  journal = {arXiv preprint arXiv:2611.05894},
+  year    = {2026},
+  url     = {https://arxiv.org/abs/2611.05894}
+}
+```
 
 ---
 
