@@ -6,16 +6,6 @@
 </h1>
 <p><strong>面向多模态推测解码的上下文感知预测回收框架（无需训练 · 无需草稿模型）</strong></p>
 
-<p>
-  Hengjie Zhu<sup>1,2</sup> &middot;
-  Dayan Wu<sup>1*</sup> &middot;
-  Xinze Liu<sup>1,2</sup> &middot;
-  Peng Fu<sup>1</sup> &middot;
-  Zheng Lin<sup>1</sup> &middot;
-  Weiping Wang<sup>1</sup><br />
-  <sub><sup>1</sup>中国科学院信息工程研究所 &nbsp;&middot;&nbsp; <sup>2</sup>中国科学院大学网络空间安全学院</sub>
-</p>
-
 [![arXiv](https://img.shields.io/badge/arXiv-2611.05894-B31B1B?style=flat-square&logo=arxiv&logoColor=white)](https://arxiv.org/abs/2611.05894)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white)](#installation)
 [![PyTorch 2.7.1](https://img.shields.io/badge/PyTorch-2.7.1%20%C2%B7%20CUDA%2012.6-EE4C2C?style=flat-square&logo=pytorch&logoColor=white)](#installation)

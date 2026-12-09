@@ -6,16 +6,6 @@
 </h1>
 <p><strong>Context-Aware Prediction Recycling with Request-Local and Persistent Memories for Multimodal Speculative Decoding</strong></p>
 
-<p>
-  Hengjie Zhu<sup>1,2</sup> &middot;
-  Dayan Wu<sup>1*</sup> &middot;
-  Xinze Liu<sup>1,2</sup> &middot;
-  Peng Fu<sup>1</sup> &middot;
-  Zheng Lin<sup>1</sup> &middot;
-  Weiping Wang<sup>1</sup><br />
-  <sub><sup>1</sup>Institute of Information Engineering, Chinese Academy of Sciences &nbsp;&middot;&nbsp; <sup>2</sup>School of Cyber Security, University of Chinese Academy of Sciences</sub>
-</p>
-
 [![arXiv](https://img.shields.io/badge/arXiv-2611.05894-B31B1B?style=flat-square&logo=arxiv&logoColor=white)](https://arxiv.org/abs/2611.05894)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white)](#installation)
 [![PyTorch 2.7.1](https://img.shields.io/badge/PyTorch-2.7.1%20%C2%B7%20CUDA%2012.6-EE4C2C?style=flat-square&logo=pytorch&logoColor=white)](#installation)
